@@ -12,8 +12,10 @@ if not SECRET_KEY:
     if os.getenv("ENVIRONMENT", "development").lower() == "production":
         raise RuntimeError("SECRET_KEY must be configured in production")
     SECRET_KEY = secrets.token_urlsafe(32)
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ALGORITHM = os.getenv("ALGORITHM", "HS256")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
+if ACCESS_TOKEN_EXPIRE_MINUTES <= 0:
+    raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be a positive integer")
 
 password_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 

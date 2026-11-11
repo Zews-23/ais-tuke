@@ -1,3 +1,5 @@
+import os
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
@@ -11,9 +13,17 @@ from routers import auth, enrolments
 
 app = FastAPI(title="AIS TUKE API", version="1.0.0")
 
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS", "http://localhost:3000,http://localhost:8000"
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -89,6 +99,6 @@ def healthcheck() -> dict[str, str]:
 
 
 @app.get("/health/ready")
-def readiness_check(db: Session = Depends(get_db)) -> dict[str, str]:
+def health_ready(db: Session = Depends(get_db)) -> dict[str, str]:
     db.execute(text("SELECT 1"))
-    return {"status": "ready", "system": "AIS TUKE"}
+    return {"status": "ready", "database": "connected"}

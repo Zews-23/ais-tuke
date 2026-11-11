@@ -1,13 +1,52 @@
-# Akademický informačný systém
+# AIS TUKE
 
-V tomto súbore uveďte popis systému, postup spustenia, postup testovania, očakávaný výsledok, testovacie prihlasovacie údaje. Tento text môžete následne zmazať.
+Academic Information System project with a FastAPI backend and a statically exported Next.js frontend served by Nginx.
 
-Šablóna projektu obsahuje prázdne adresáre pre *frontend* a *backend* s prázdnymi súbormi `Dockerfile`. Ich obsah upravíte podľa zvolených technológií. Podľa potreby môžete vytvoriť ďalšie adresáre pre iné časti vášho systému.
+## Run the complete stack with Docker Compose
 
+1. Copy the example environment file to `.env` in the repository root:
 
-## Minimálne požiadavky na spustenie projektu
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-1. Spustenie celého systému by malo byť možné pomocou `docker-compose`. Doplňte preto do súboru `docker-compose.yml` definície všetkých služieb, exportovaných portov a ďalšie údaje.
-2. Príklad úplnej konfigurácie bez súkromných údajov by mal byť v `.env.example`. Pre spustenie by malo stačiť skopírovať tento súbor do `.env`.
-3. Pri prvom spustení kontajnerov by sa mali automaticky vytvoriť databázové tabuľky a naplniť testovacími údajmi.
-4. Aplikácia by mala poskytovať endpoint `/health/ready`, ktorý potvrdí jej pripravenosť vrátane pripojenia k databáze.
+   Replace `SECRET_KEY` with a unique, private value before using the stack beyond local development.
+
+2. Build and start both services:
+
+   ```sh
+   docker-compose up --build
+   ```
+
+3. Check service status and health:
+
+   ```sh
+   docker-compose ps
+   ```
+
+   The backend readiness endpoint is available at <http://localhost:8000/health/ready> and returns `{"status":"ready","database":"connected"}` when the database is reachable. The frontend is served at <http://localhost:3000>.
+
+4. Follow service logs:
+
+   ```sh
+   docker-compose logs -f
+   ```
+
+The backend creates its tables and demo data on startup. The SQLite database is stored in the `ais_database` Docker volume and survives container recreation.
+
+Demo backend credentials:
+
+- Student: `student@tuke.sk` / `password123`
+- Teacher: `teacher@tuke.sk` / `password123`
+
+The Nginx frontend container proxies requests from `/api/` to the backend. For example, <http://localhost:3000/api/health/ready> reaches the backend readiness endpoint.
+
+## Run the backend without Docker
+
+From `backend/`, install `requirements.txt` in a Python 3.12 environment and start the API:
+
+```sh
+uvicorn main:app --reload
+```
+
+The API documentation is available at <http://localhost:8000/docs>.
