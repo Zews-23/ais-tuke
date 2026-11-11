@@ -38,8 +38,9 @@ Demo backend credentials:
 
 - Student: `student@tuke.sk` / `password123`
 - Teacher: `teacher@tuke.sk` / `password123`
+- Administrator: `admin@tuke.sk` / `password123`
 
-The Nginx frontend container proxies requests from `/api/` to the backend. For example, <http://localhost:3000/api/health/ready> reaches the backend readiness endpoint.
+The backend API is served under `/api/`; the Nginx frontend container proxies that path to FastAPI. For example, <http://localhost:3000/api/health/ready> reaches the database readiness endpoint.
 
 ## Run the backend without Docker
 
@@ -50,3 +51,14 @@ uvicorn main:app --reload
 ```
 
 The API documentation is available at <http://localhost:8000/docs>.
+
+## Frontend development with hot reload
+
+Run the backend as above, then start the Next.js development server from `frontend/`:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open <http://localhost:3000>. Next.js Fast Refresh applies frontend changes without rebuilding or restarting Docker containers. In development the browser calls the backend at `http://localhost:8000`; the configured backend CORS origins allow this local setup.

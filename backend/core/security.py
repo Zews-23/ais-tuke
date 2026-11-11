@@ -5,6 +5,7 @@ from typing import Any
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
+from passlib.exc import UnknownHashError
 
 
 SECRET_KEY = os.getenv("SECRET_KEY")
@@ -21,18 +22,25 @@ password_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return password_context.verify(plain_password, hashed_password)
+    try:
+        return password_context.verify(plain_password, hashed_password)
+    except UnknownHashError:
+        return False
 
 
 def get_password_hash(password: str) -> str:
     return password_context.hash(password)
 
 
-def create_access_token(subject: str | int, expires_delta: timedelta | None = None) -> str:
+def create_access_token(
+    subject: str | int,
+    expires_delta: timedelta | None = None,
+    claims: dict[str, Any] | None = None,
+) -> str:
     expires_at = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    payload: dict[str, Any] = {"sub": str(subject), "exp": expires_at}
+    payload: dict[str, Any] = {"sub": str(subject), "exp": expires_at, **(claims or {})}
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
