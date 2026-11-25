@@ -126,9 +126,7 @@ export interface StudentAnalytics {
   weighted_average: number | null
 }
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ??
-  (process.env.NODE_ENV === 'development' ? 'http://localhost:8000/api' : '/api')
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api'
 export const AUTH_TOKEN_KEY = 'ais_token'
 export const ACADEMIC_YEAR = '2026/2027'
 

@@ -1,22 +1,19 @@
-version: "3.8"
-
 services:
   backend:
     build:
       context: ./backend
-    container_name: ais_backend
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       SECRET_KEY: ${SECRET_KEY:-local-development-key-change-me}
       ALGORITHM: ${ALGORITHM:-HS256}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
-      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/ais_tuke.db}
+      DATABASE_URL: sqlite:///./data/ais_tuke.db
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:8000}
     volumes:
-      - ais_database:/data
+      - sqlite_data:/app/data
     healthcheck:
       test:
         - CMD
@@ -33,10 +30,14 @@ services:
   frontend:
     build:
       context: ./frontend
-    container_name: ais_frontend
+      args:
+        BACKEND_URL: http://backend:8000
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
     restart: unless-stopped
-    ports:
-      - "3000:80"
+    expose:
+      - "3000"
+    environment:
+      BACKEND_URL: http://backend:8000
     depends_on:
       backend:
         condition: service_healthy
@@ -48,4 +49,4 @@ networks:
     driver: bridge
 
 volumes:
-  ais_database:
+  sqlite_data:

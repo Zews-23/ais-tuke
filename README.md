@@ -1,3 +1,7 @@
+---
+app-url: https://cherevko-ais.student.kpi.fei.tuke.sk
+---
+
 # AIS TUKE
 
 Academic Information System project with a FastAPI backend and a statically exported Next.js frontend served by Nginx.

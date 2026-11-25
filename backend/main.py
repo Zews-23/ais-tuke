@@ -25,7 +25,12 @@ from models import (
 from routers import admin, auth, courses, enrolments, grades, student, teachers, timetable
 
 
-app = FastAPI(title="AIS TUKE API", version="1.0.0")
+app = FastAPI(
+    title="AIS TUKE API",
+    version="1.0.0",
+    openapi_url="/openapi.json",
+    docs_url="/docs",
+)
 
 CORS_ORIGINS = [
     origin.strip()
@@ -38,6 +43,7 @@ CORS_ORIGINS = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
+    allow_origin_regex=r"https://[a-zA-Z0-9-]+\.student\.kpi\.fei\.tuke\.sk",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
