@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2 } from 'lucide-react'
-import { apiRequest, type GradeType, type StudentRosterEntry } from '@/lib/api'
+import { apiRequest, translateApiError, type GradeType, type StudentRosterEntry } from '@/lib/api'
+import { useToast } from './toast-provider'
 
 const grades: GradeType[] = ['A', 'B', 'C', 'D', 'E', 'FX']
 
@@ -13,6 +14,7 @@ export function GradingTable({
   students: StudentRosterEntry[]
   onSaved: () => Promise<void>
 }) {
+  const showToast = useToast()
   const [values, setValues] = useState<Record<number, { midterm: string; exam: string; grade: string }>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [messages, setMessages] = useState<Record<number, string>>({})
@@ -60,13 +62,15 @@ export function GradingTable({
         }),
       })
       setMessages((current) => ({ ...current, [entry.enrolment_id]: 'Uložené' }))
+      showToast('Známka bola úspešne uložená.')
       await onSaved()
     } catch (requestError) {
+      const message = translateApiError(requestError)
       setMessages((current) => ({
         ...current,
-        [entry.enrolment_id]:
-          requestError instanceof Error ? requestError.message : 'Uloženie známky zlyhalo.',
+        [entry.enrolment_id]: message,
       }))
+      showToast(message, 'error')
     } finally {
       setSavingId(null)
     }
@@ -143,11 +147,11 @@ export function GradingTable({
                   <form onSubmit={(event) => save(event, entry)} className="flex items-center gap-2">
                     <button
                       type="submit"
-                      disabled={savingId === entry.enrolment_id || !form}
+                      disabled={savingId !== null || !form}
                       className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                     >
                       {savingId === entry.enrolment_id && <Loader2 className="size-3 animate-spin" />}
-                      Uložiť
+                      {savingId === entry.enrolment_id ? 'Ukladám…' : 'Uložiť'}
                     </button>
                     {messages[entry.enrolment_id] && (
                       <span role="status" className={`max-w-40 text-xs ${messages[entry.enrolment_id] === 'Uložené' ? 'text-green-700' : 'text-red-600'}`}>

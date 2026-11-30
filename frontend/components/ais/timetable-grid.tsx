@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
-import { apiRequest, type TimetableSlot } from '@/lib/api'
+import { apiRequest, translateApiError, type TimetableSlot } from '@/lib/api'
 
 const days: Array<{ code: TimetableSlot['day_of_week']; label: string }> = [
   { code: 'MON', label: 'Pondelok' },
@@ -23,8 +23,10 @@ function durationInRows(start: string, end: string) {
 
 export function TimetableGrid({
   endpoint,
+  emptyMessage,
 }: {
   endpoint: '/timetable/student' | '/timetable/teacher'
+  emptyMessage?: string
 }) {
   const [slots, setSlots] = useState<TimetableSlot[]>([])
   const [loading, setLoading] = useState(true)
@@ -34,7 +36,7 @@ export function TimetableGrid({
     apiRequest<TimetableSlot[]>(endpoint)
       .then(setSlots)
       .catch((requestError: unknown) =>
-        setError(requestError instanceof Error ? requestError.message : 'Rozvrh sa nepodarilo načítať.'),
+        setError(translateApiError(requestError)),
       )
       .finally(() => setLoading(false))
   }, [endpoint])
@@ -57,7 +59,9 @@ export function TimetableGrid({
   return (
     <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       {slots.length === 0 ? (
-        <p className="p-8 text-center text-sm text-slate-500">Pre aktuálny rozvrh nie sú dostupné žiadne hodiny.</p>
+        <p className="p-8 text-center text-sm text-slate-500">
+          {emptyMessage ?? 'Pre aktuálny rozvrh nie sú dostupné žiadne hodiny.'}
+        </p>
       ) : (
         <div
           className="grid min-w-[900px] gap-x-2"

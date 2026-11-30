@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, BookOpen, GraduationCap, Loader2, Users } from 'lucide-react'
 import {
   apiRequest,
+  translateApiError,
   type Course,
   type StudentRosterEntry,
   type TeacherOverview,
@@ -12,11 +13,13 @@ import {
 import { PageHeader } from './page-header'
 import { GradingTable } from './grading-table'
 import { TimetableGrid } from './timetable-grid'
+import { usePortalTab } from './use-portal-tab'
 
-type TeacherTab = 'timetable' | 'grading'
+type TeacherTab = 'timetable' | 'grades'
+const teacherTabs: readonly TeacherTab[] = ['timetable', 'grades']
 
 export function TeacherDashboard({ user }: { user: UserProfile }) {
-  const [tab, setTab] = useState<TeacherTab>('timetable')
+  const [tab, setTab] = usePortalTab('teacher', teacherTabs, 'timetable')
   const [courses, setCourses] = useState<Course[]>([])
   const [overview, setOverview] = useState<TeacherOverview | null>(null)
   const [selectedCode, setSelectedCode] = useState('')
@@ -37,7 +40,7 @@ export function TeacherDashboard({ user }: { user: UserProfile }) {
         setSelectedCode(teacherCourses[0]?.code ?? '')
       })
       .catch((requestError: unknown) =>
-        setError(requestError instanceof Error ? requestError.message : 'Načítanie údajov zlyhalo.'),
+        setError(translateApiError(requestError)),
       )
       .finally(() => setLoading(false))
   }, [])
@@ -55,7 +58,7 @@ export function TeacherDashboard({ user }: { user: UserProfile }) {
       setStudents(roster)
       setError(null)
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Načítanie zoznamu študentov zlyhalo.')
+      setError(translateApiError(requestError))
     } finally {
       setRosterLoading(false)
     }
@@ -95,7 +98,7 @@ export function TeacherDashboard({ user }: { user: UserProfile }) {
         <div className="flex min-w-max gap-1">
           {([
             { id: 'timetable', label: 'Rozvrh výučby' },
-            { id: 'grading', label: 'Zadávanie známok' },
+            { id: 'grades', label: 'Zadávanie známok' },
           ] as const).map((item) => (
             <button
               key={item.id}
@@ -132,13 +135,13 @@ export function TeacherDashboard({ user }: { user: UserProfile }) {
         </section>
       )}
 
-      {tab === 'grading' && <section className="mb-5 grid gap-4 sm:grid-cols-3">
+      {tab === 'grades' && <section className="mb-5 grid gap-4 sm:grid-cols-3">
         <MetricCard label="Garantované predmety" value={overview?.course_count ?? 0} icon={<BookOpen className="size-5" />} />
         <MetricCard label="Zapísaní študenti" value={overview?.student_count ?? 0} icon={<Users className="size-5" />} />
         <MetricCard label="Čakajú na hodnotenie" value={overview?.pending_grade_count ?? 0} icon={<GraduationCap className="size-5" />} />
       </section>}
 
-      {tab === 'grading' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      {tab === 'grades' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold text-slate-800">Hodnotenie študentov</h2>

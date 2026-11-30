@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
-from core.security import get_password_hash, verify_password
+from core.security import get_password_hash
 from database import Base, SessionLocal, engine, get_db
 from models import (
     Course,
@@ -32,18 +32,21 @@ app = FastAPI(
     docs_url="/docs",
 )
 
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:3000,http://localhost:8000,"
+    "https://cherevko-ais.student.kpi.fei.tuke.sk"
+)
 CORS_ORIGINS = [
     origin.strip()
-    for origin in os.getenv(
-        "CORS_ORIGINS", "http://localhost:3000,http://localhost:8000"
-    ).split(",")
+    for origin in os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
     if origin.strip()
 ]
+if any("*" in origin for origin in CORS_ORIGINS):
+    raise RuntimeError("CORS_ORIGINS must not contain wildcard origins when credentials are enabled")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_origin_regex=r"https://[a-zA-Z0-9-]+\.student\.kpi\.fei\.tuke\.sk",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -59,6 +62,17 @@ api_router.include_router(admin.router)
 api_router.include_router(student.router)
 api_router.include_router(timetable.router)
 app.include_router(api_router)
+
+
+def is_demo_seed_enabled() -> bool:
+    value = os.getenv("ENABLE_DEMO_SEED", "").strip().lower()
+    if not value:
+        return os.getenv("ENVIRONMENT", "development").strip().lower() != "production"
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise RuntimeError("ENABLE_DEMO_SEED must be a boolean value")
 
 
 def ensure_schema_compatibility() -> None:
@@ -85,9 +99,6 @@ def seed_demo_data() -> None:
                 department="Katedra počítačov a informatiky",
             )
             db.add(student)
-        elif not verify_password("password123", student.hashed_password):
-            student.hashed_password = get_password_hash("password123")
-        student.department = "Katedra počítačov a informatiky"
         if teacher is None:
             teacher = Teacher(
                 email="teacher@tuke.sk",
@@ -99,11 +110,6 @@ def seed_demo_data() -> None:
                 department="KPI",
             )
             db.add(teacher)
-        elif not verify_password("password123", teacher.hashed_password):
-            teacher.hashed_password = get_password_hash("password123")
-        teacher.title_before = "doc. Ing."
-        teacher.title_after = "PhD."
-        teacher.department = "KPI"
         if admin_user is None:
             db.add(
                 User(
@@ -212,7 +218,8 @@ def seed_demo_data() -> None:
 def initialize_database() -> None:
     Base.metadata.create_all(bind=engine)
     ensure_schema_compatibility()
-    seed_demo_data()
+    if is_demo_seed_enabled():
+        seed_demo_data()
 
 
 @app.get("/")

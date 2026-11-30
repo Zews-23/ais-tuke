@@ -2,10 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { AlertCircle, BookOpen, GraduationCap, Loader2, Users } from 'lucide-react'
-import { apiRequest, type AdminOverview, type UserProfile } from '@/lib/api'
+import { apiRequest, translateApiError, type AdminOverview, type UserProfile } from '@/lib/api'
 import { PageHeader } from './page-header'
+import { usePortalTab } from './use-portal-tab'
+
+const adminTabs = ['overview'] as const
 
 export function AdminDashboard({ user }: { user: UserProfile }) {
+  usePortalTab('admin', adminTabs, 'overview')
   const [overview, setOverview] = useState<AdminOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -13,7 +17,7 @@ export function AdminDashboard({ user }: { user: UserProfile }) {
     apiRequest<AdminOverview>('/admin/overview')
       .then(setOverview)
       .catch((requestError: unknown) =>
-        setError(requestError instanceof Error ? requestError.message : 'Načítanie prehľadu zlyhalo.'),
+        setError(translateApiError(requestError)),
       )
   }, [])
 

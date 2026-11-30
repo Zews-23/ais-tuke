@@ -14,7 +14,7 @@ Academic Information System project with a FastAPI backend and a statically expo
    Copy-Item .env.example .env
    ```
 
-   Replace `SECRET_KEY` with a unique, private value before using the stack beyond local development.
+   Set `SECRET_KEY` to a unique, private value before deployment. An empty key uses a random, process-local fallback only outside production; production startup requires an explicit key. Keep `ENABLE_DEMO_SEED=true` for local evaluator/demo accounts; it defaults off in production when unset, and should be set to `false` for deployment. If the persistent database already contains demo accounts, rotate or remove their credentials before production.
 
 2. Build and start both services:
 
@@ -36,7 +36,7 @@ Academic Information System project with a FastAPI backend and a statically expo
    docker-compose logs -f
    ```
 
-The backend creates its tables and demo data on startup. The SQLite database is stored in the `ais_database` Docker volume and survives container recreation.
+The backend creates its tables on startup and creates demo data when `ENABLE_DEMO_SEED=true`. The SQLite database is stored in the `sqlite_data` Docker volume and survives container recreation.
 
 Demo backend credentials:
 
@@ -55,6 +55,22 @@ uvicorn main:app --reload
 ```
 
 The API documentation is available at <http://localhost:8000/docs>.
+
+## Testing (pytest)
+
+The backend integration tests use an isolated in-memory SQLite database and do not modify `ais_tuke.db`.
+
+Run them locally from `backend/`:
+
+```sh
+pytest -v
+```
+
+Or inside a running Docker Compose backend container:
+
+```sh
+docker-compose exec backend pytest -v
+```
 
 ## Frontend development with hot reload
 

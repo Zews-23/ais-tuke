@@ -1,11 +1,19 @@
 'use client'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { apiRequest, AUTH_TOKEN_KEY, type TokenResponse, type UserProfile } from '@/lib/api'
+import {
+  ApiError,
+  apiRequest,
+  AUTH_TOKEN_KEY,
+  translateApiError,
+  type TokenResponse,
+  type UserProfile,
+} from '@/lib/api'
 
 interface AuthContextValue {
   user: UserProfile | null
-  loading: boolean
+  isAuthLoading: boolean
+  authError: string | null
   login: (email: string, password: string) => Promise<void>
   logout: () => void
 }
@@ -14,22 +22,27 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [isAuthLoading, setIsAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState<string | null>(null)
 
   useEffect(() => {
     const token = window.localStorage.getItem(AUTH_TOKEN_KEY)
     if (!token) {
-      setLoading(false)
+      setIsAuthLoading(false)
       return
     }
 
     apiRequest<UserProfile>('/auth/me', {}, token)
       .then(setUser)
-      .catch(() => {
-        window.localStorage.removeItem(AUTH_TOKEN_KEY)
-        setUser(null)
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
+          window.localStorage.removeItem(AUTH_TOKEN_KEY)
+          setUser(null)
+          return
+        }
+        setAuthError(translateApiError(error))
       })
-      .finally(() => setLoading(false))
+      .finally(() => setIsAuthLoading(false))
   }, [])
 
   async function login(email: string, password: string) {
@@ -46,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         tokenResponse.access_token,
       )
       setUser(profile)
+      setAuthError(null)
     } catch (error) {
       window.localStorage.removeItem(AUTH_TOKEN_KEY)
       throw error
@@ -54,10 +68,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function logout() {
     window.localStorage.removeItem(AUTH_TOKEN_KEY)
+    for (const key of Object.keys(window.sessionStorage)) {
+      if (key.startsWith('ais_active_tab_')) {
+        window.sessionStorage.removeItem(key)
+      }
+    }
     setUser(null)
+    setAuthError(null)
   }
 
-  const value = useMemo(() => ({ user, loading, login, logout }), [user, loading])
+  const value = useMemo(
+    () => ({ user, isAuthLoading, authError, login, logout }),
+    [user, isAuthLoading, authError],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

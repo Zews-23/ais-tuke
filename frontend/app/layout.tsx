@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter, JetBrains_Mono } from 'next/font/google'
+import { ToastProvider } from '@/components/ais/toast-provider'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-inter' })
@@ -42,7 +43,7 @@ export default function RootLayout({
   return (
     <html lang="sk" className={`light ${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="bg-slate-50 font-sans text-slate-600 antialiased">
-        {children}
+        <ToastProvider>{children}</ToastProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

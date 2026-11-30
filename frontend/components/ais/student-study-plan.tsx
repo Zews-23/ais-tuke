@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
-import { ACADEMIC_YEAR, apiRequest, type StudentStudyPlan, type StudyPlanCourse } from '@/lib/api'
+import {
+  ACADEMIC_YEAR,
+  apiRequest,
+  translateApiError,
+  type StudentStudyPlan,
+  type StudyPlanCourse,
+} from '@/lib/api'
 
 const semesters = {
   ZIMNY: 'Zimný semester',
@@ -24,7 +30,7 @@ export function StudentStudyPlan() {
     apiRequest<StudentStudyPlan>(`/student/study-plan?academic_year=${encodeURIComponent(ACADEMIC_YEAR)}`)
       .then(setPlan)
       .catch((requestError: unknown) =>
-        setError(requestError instanceof Error ? requestError.message : 'Študijný plán sa nepodarilo načítať.'),
+        setError(translateApiError(requestError)),
       )
   }, [])
 
@@ -43,8 +49,25 @@ export function StudentStudyPlan() {
     )
   }
 
+  const hasEnrolledCourses = plan.semesters.some((semester) =>
+    semester.courses.some((entry) => entry.state === 'ENROLLED'),
+  )
+  const hasGrades = plan.semesters.some((semester) =>
+    semester.courses.some((entry) => entry.grade !== null),
+  )
+
   return (
     <div className="space-y-5">
+      {!hasEnrolledCourses && (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+          Zatiaľ nemáte zapísané žiadne predmety.
+        </div>
+      )}
+      {!hasGrades && (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+          Zatiaľ nemáte žiadne hodnotenia.
+        </div>
+      )}
       {plan.semesters.map((semester) => (
         <section key={semester.semester} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
