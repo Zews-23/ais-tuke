@@ -21,3 +21,5 @@ backend/data/
 # Build output
 frontend/.next/
 frontend/out/
+
+docker-compose.override.yml

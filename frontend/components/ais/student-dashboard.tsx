@@ -5,6 +5,7 @@ import { AlertCircle, BookOpen, GraduationCap, Loader2, Search, UserRound } from
 import {
   ACADEMIC_YEAR,
   apiRequest,
+  translateApiError,
   type Course,
   type Enrolment,
   type Semester,
@@ -15,15 +16,18 @@ import {
 import { PageHeader } from './page-header'
 import { StudentStudyPlan } from './student-study-plan'
 import { TimetableGrid } from './timetable-grid'
+import { useToast } from './toast-provider'
+import { usePortalTab } from './use-portal-tab'
 
-type StudentTab = 'overview' | 'enrollment' | 'timetable' | 'plan'
+type StudentTab = 'overview' | 'enrolment' | 'timetable' | 'study-plan'
 
 const tabs: Array<{ id: StudentTab; label: string }> = [
   { id: 'overview', label: 'Prehľad & Profil' },
-  { id: 'enrollment', label: 'Zápis predmetov' },
+  { id: 'enrolment', label: 'Zápis predmetov' },
   { id: 'timetable', label: 'Rozvrh hodín' },
-  { id: 'plan', label: 'Študijný plán & Známky' },
+  { id: 'study-plan', label: 'Študijný plán & Známky' },
 ]
+const studentTabIds = tabs.map(({ id }) => id)
 
 const semesterNames: Record<Semester, string> = {
   ZIMNY: 'Zimný semester',
@@ -44,7 +48,8 @@ const statusColors: Record<Enrolment['status'], string> = {
 }
 
 export function StudentDashboard({ user }: { user: UserProfile }) {
-  const [tab, setTab] = useState<StudentTab>('overview')
+  const [tab, setTab] = usePortalTab('student', studentTabIds, 'overview')
+  const showToast = useToast()
   const [courses, setCourses] = useState<Course[]>([])
   const [enrolments, setEnrolments] = useState<Enrolment[]>([])
   const [profile, setProfile] = useState<StudentProfile | null>(null)
@@ -71,7 +76,7 @@ export function StudentDashboard({ user }: { user: UserProfile }) {
   useEffect(() => {
     refresh()
       .catch((requestError: unknown) =>
-        setError(requestError instanceof Error ? requestError.message : 'Načítanie údajov zlyhalo.'),
+        setError(translateApiError(requestError)),
       )
       .finally(() => setLoading(false))
   }, [])
@@ -91,13 +96,26 @@ export function StudentDashboard({ user }: { user: UserProfile }) {
     setBusyCourse(course.code)
     setError(null)
     try {
-      await apiRequest<Enrolment>('/courses/enroll', {
-        method: 'POST',
-        body: JSON.stringify({ course_code: course.code, academic_year: ACADEMIC_YEAR }),
-      })
-      await refresh()
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Zápis predmetu zlyhal.')
+      try {
+        await apiRequest<Enrolment>('/courses/enroll', {
+          method: 'POST',
+          body: JSON.stringify({ course_code: course.code, academic_year: ACADEMIC_YEAR }),
+        })
+      } catch (requestError) {
+        const message = translateApiError(requestError)
+        setError(message)
+        showToast(message, 'error')
+        return
+      }
+
+      showToast('Predmet bol úspešne zapísaný.')
+      try {
+        await refresh()
+      } catch (requestError) {
+        const message = translateApiError(requestError)
+        setError(message)
+        showToast(message, 'error')
+      }
     } finally {
       setBusyCourse(null)
     }
@@ -107,12 +125,25 @@ export function StudentDashboard({ user }: { user: UserProfile }) {
     setBusyCourse(enrolment.course.code)
     setError(null)
     try {
-      await apiRequest<{ detail: string }>(`/enrolments/unenroll/${enrolment.id}`, {
-        method: 'DELETE',
-      })
-      await refresh()
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Zrušenie zápisu zlyhalo.')
+      try {
+        await apiRequest<{ detail: string }>(`/enrolments/unenroll/${enrolment.id}`, {
+          method: 'DELETE',
+        })
+      } catch (requestError) {
+        const message = translateApiError(requestError)
+        setError(message)
+        showToast(message, 'error')
+        return
+      }
+
+      showToast('Predmet bol úspešne odhlásený.')
+      try {
+        await refresh()
+      } catch (requestError) {
+        const message = translateApiError(requestError)
+        setError(message)
+        showToast(message, 'error')
+      }
     } finally {
       setBusyCourse(null)
     }
@@ -162,7 +193,7 @@ export function StudentDashboard({ user }: { user: UserProfile }) {
         )
       )}
 
-      {tab === 'enrollment' && (
+      {tab === 'enrolment' && (
         <Enrollment
           loading={loading}
           courses={filteredCourses}
@@ -178,8 +209,17 @@ export function StudentDashboard({ user }: { user: UserProfile }) {
         />
       )}
 
-      {tab === 'timetable' && <TimetableGrid endpoint="/timetable/student" />}
-      {tab === 'plan' && <StudentStudyPlan />}
+      {tab === 'timetable' && (
+        <TimetableGrid
+          endpoint="/timetable/student"
+          emptyMessage={
+            enrolments.some((enrolment) => enrolment.status === 'ZAPISANY')
+              ? 'Pre aktuálny rozvrh nie sú dostupné žiadne hodiny.'
+              : 'Zatiaľ nemáte zapísané žiadne predmety.'
+          }
+        />
+      )}
+      {tab === 'study-plan' && <StudentStudyPlan />}
     </>
   )
 }
@@ -192,6 +232,8 @@ function Overview({
   analytics: StudentAnalytics
 }) {
   const initials = `${profile.first_name[0] ?? ''}${profile.last_name[0] ?? ''}`.toUpperCase()
+  const totalGradeCount = Object.values(analytics.grade_distribution)
+    .reduce((total, count) => total + count, 0)
   const maxGradeCount = Math.max(1, ...Object.values(analytics.grade_distribution))
 
   return (
@@ -259,19 +301,25 @@ function Overview({
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-800">Rozdelenie známok</h2>
-          <div className="mt-4 flex h-40 items-end justify-around gap-3 border-b border-slate-200 px-2">
-            {(['A', 'B', 'C', 'D', 'E', 'FX'] as const).map((grade) => {
-              const count = analytics.grade_distribution[grade]
-              const height = count ? Math.max(8, (count / maxGradeCount) * 100) : 0
-              return (
-                <div key={grade} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                  <span className="text-xs font-medium text-slate-600">{count}</span>
-                  <div className={`w-full max-w-10 rounded-t-md ${gradeColors[grade]}`} style={{ height: `${height}%` }} />
-                  <span className="pb-2 text-xs font-bold text-slate-700">{grade}</span>
-                </div>
-              )
-            })}
-          </div>
+          {totalGradeCount === 0 ? (
+            <p className="mt-4 flex h-40 items-center justify-center text-sm text-slate-500">
+              Zatiaľ nemáte žiadne hodnotenia.
+            </p>
+          ) : (
+            <div className="mt-4 flex h-40 items-end justify-around gap-3 border-b border-slate-200 px-2">
+              {(['A', 'B', 'C', 'D', 'E', 'FX'] as const).map((grade) => {
+                const count = analytics.grade_distribution[grade]
+                const height = count ? Math.max(8, (count / maxGradeCount) * 100) : 0
+                return (
+                  <div key={grade} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                    <span className="text-xs font-medium text-slate-600">{count}</span>
+                    <div className={`w-full max-w-10 rounded-t-md ${gradeColors[grade]}`} style={{ height: `${height}%` }} />
+                    <span className="pb-2 text-xs font-bold text-slate-700">{grade}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
     </div>
@@ -333,6 +381,11 @@ function Enrollment({
           </div>
         ))}
       </section>
+      {!loading && !enrolments.some((entry) => entry.status === 'ZAPISANY') && (
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">
+          Zatiaľ nemáte zapísané žiadne predmety.
+        </div>
+      )}
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -400,22 +453,24 @@ function Enrollment({
                             {enrolment.status === 'ZAPISANY' && (
                               <button
                                 type="button"
-                                disabled={busyCourse === course.code}
+                                disabled={busyCourse !== null}
                                 onClick={() => onUnenroll(enrolment)}
-                                className="text-xs font-medium text-red-600 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-red-600 disabled:opacity-50"
                               >
-                                Zrušiť zápis
+                                {busyCourse === course.code && <Loader2 className="size-3 animate-spin" />}
+                                {busyCourse === course.code ? 'Odhlasujem…' : 'Zrušiť zápis'}
                               </button>
                             )}
                           </div>
                         ) : (
                           <button
                             type="button"
-                            disabled={busyCourse === course.code}
+                            disabled={busyCourse !== null}
                             onClick={() => onEnroll(course)}
-                            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                           >
-                            + Zapísať
+                            {busyCourse === course.code && <Loader2 className="size-3 animate-spin" />}
+                            {busyCourse === course.code ? 'Zapisujem…' : '+ Zapísať'}
                           </button>
                         )}
                       </td>

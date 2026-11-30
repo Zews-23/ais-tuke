@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Loader2 } from 'lucide-react'
-import { formatApiError } from '@/lib/api'
+import { translateApiError } from '@/lib/api'
 
 export function LoginForm({
   onLogin,
@@ -21,7 +21,7 @@ export function LoginForm({
     try {
       await onLogin(email.trim(), password)
     } catch (loginError) {
-      setError(formatApiError(loginError, 'Prihlásenie zlyhalo. Skúste to znova.'))
+      setError(translateApiError(loginError))
     } finally {
       setIsLoading(false)
     }

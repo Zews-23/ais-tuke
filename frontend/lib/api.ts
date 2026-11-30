@@ -130,6 +130,13 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api'
 export const AUTH_TOKEN_KEY = 'ais_token'
 export const ACADEMIC_YEAR = '2026/2027'
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 function formatDetail(detail: unknown): string | null {
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) {
@@ -150,13 +157,40 @@ function formatDetail(detail: unknown): string | null {
   return null
 }
 
-export function formatApiError(error: unknown, fallback = 'Požiadavka zlyhala.'): string {
-  if (error instanceof Error && error.message.trim()) return error.message
-  if (typeof error === 'object' && error !== null && 'detail' in error) {
-    return formatDetail(error.detail) ?? fallback
+export function translateApiError(error: unknown): string {
+  const status = error instanceof ApiError ? error.status : null
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'detail' in error
+        ? formatDetail(error.detail) ?? ''
+        : typeof error === 'string'
+          ? error
+          : ''
+  const normalizedMessage = message.toLocaleLowerCase()
+
+  if (status === 401 || normalizedMessage.includes('incorrect email or password')) {
+    return 'Nesprávny e-mail alebo heslo.'
   }
-  if (typeof error === 'string' && error.trim()) return error
-  return fallback
+  if (normalizedMessage.includes('credit') || normalizedMessage.includes('34')) {
+    return 'Prekročený kreditový limit (max. 34 ECTS).'
+  }
+  if (normalizedMessage.includes('already enrolled')) {
+    return 'Na tento predmet ste už zapísaný.'
+  }
+  if (status === 403) return 'Nemáte oprávnenie na vykonanie tejto akcie.'
+  if (status === 422) return 'Neplatné vstupné údaje. Skontrolujte vyplnené polia.'
+  if (
+    status === 500 ||
+    error instanceof TypeError ||
+    normalizedMessage.includes('failed to fetch') ||
+    normalizedMessage.includes('network')
+  ) {
+    return 'Chyba servera. Skúste to znova neskôr.'
+  }
+  if (error instanceof ApiError) return 'Požiadavka zlyhala. Skúste to znova.'
+  if (error instanceof Error && error.message.trim()) return error.message
+  return 'Požiadavka zlyhala. Skúste to znova.'
 }
 
 export async function apiRequest<T>(
@@ -193,7 +227,7 @@ export async function apiRequest<T>(
     } catch {
       message = response.statusText || message
     }
-    throw new Error(message)
+    throw new ApiError(message, response.status)
   }
   return response.json() as Promise<T>
 }
