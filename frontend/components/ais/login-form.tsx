@@ -91,7 +91,7 @@ export function LoginForm({
         </form>
 
         <p className="mt-5 text-center text-xs text-slate-400">
-          Demo účty: student@tuke.sk · teacher@tuke.sk (heslo: password123)
+          Demo účty: student@tuke.sk · teacher@tuke.sk · admin@tuke.sk (heslo: password123)
         </p>
       </div>
     </main>
